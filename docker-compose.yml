@@ -1,0 +1,47 @@
+services:
+  # Capa de Datos: PostgreSQL con PostGIS
+  db:
+    image: postgis/postgis:15-3.3
+    container_name: db_geo
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql # Seeding automático
+    networks:
+      - red_interna_geo
+
+  # Capa de Aplicación: Nuestra API (la construiremos en el siguiente paso)
+  app:
+    build: ./app
+    container_name: api_geo
+    restart: always
+    environment:
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
+    depends_on:
+      - db
+    networks:
+      - red_interna_geo
+
+  # Capa de Acceso: Proxy Reverso Nginx
+  proxy:
+    image: nginx:alpine
+    container_name: proxy_geo
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+    networks:
+      - red_interna_geo
+
+networks:
+  red_interna_geo:
+    driver: bridge
+
+volumes:
+  postgres_data:
